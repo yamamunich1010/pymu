@@ -84,6 +84,7 @@ class TriggerReason(Enum):
     DF_DT_HI = 5
     RESERVED = 6
     DIGITAL = 7
+    USER_DEFINED = 8    # added to surpress TriggerReason exception
 
 class Command(Enum):
     UNDEFINED = 0

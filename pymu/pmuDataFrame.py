@@ -1,7 +1,7 @@
 import math
 import struct
 import codecs
-from datetime import datetime
+from datetime import datetime, timedelta
 from .pmuLib import *
 from .pmuFrame import PMUFrame
 from .pmuEnum import *
@@ -48,10 +48,26 @@ class DataFrame(PMUFrame):
             nextPmuStartingPos = nextPmuStartingPos + self.pmus[i].length
     
     def updateSOC(self):
+        # method to access SOC (datetime format)
+        self.soc_datetime = datetime(self.soc.yyyy, self.soc.mm, self.soc.dd, self.soc.hh, self.soc.mi, self.soc.ss)
+
+        # fraction of second (FRACSEC / TIMEBASE)
         self.soc.ff = self.fracsec / self.configFrame.time_base.baseDecStr
-        self.soc.formatted = "{:0>4}/{:0>2}/{:0>2} {:0>2}:{:0>2}:{:0>2}{}".format(self.soc.yyyy, self.soc.mm, self.soc.dd, self.soc.hh, self.soc.mi, self.soc.ss, "{:f}".format(self.soc.ff).lstrip('0'))
-        dt = datetime(self.soc.yyyy, self.soc.mm, self.soc.dd, self.soc.hh, self.soc.mi, self.soc.ss, int(self.soc.ff * 10 ** 6)) 
-        self.soc.utcSec = (dt - datetime(1970, 1, 1)).total_seconds()
+
+        # calculate timestamp by adding "FRACSED/TIME_BASE" to "SOC" (according to IEEE C371182-2011)
+        self.time_datetime = self.soc_datetime \
+            + timedelta(seconds = math.modf(self.soc.ff)[1], microseconds = math.modf(self.soc.ff)[0] * 10 ** 6)
+        
+        # method to access UTC second of timestamp
+        self.time_utcSec = (self.time_datetime - datetime(1970, 1, 1)).total_seconds()
+        # method to access UTC second of SOC
+        self.soc.utcSec = (self.soc_datetime - datetime(1970, 1, 1)).total_seconds()
+
+    # def updateSOC(self):
+    #     self.soc.ff = self.fracsec / self.configFrame.time_base.baseDecStr
+    #     self.soc.formatted = "{:0>4}/{:0>2}/{:0>2} {:0>2}:{:0>2}:{:0>2}{}".format(self.soc.yyyy, self.soc.mm, self.soc.dd, self.soc.hh, self.soc.mi, self.soc.ss, "{:f}".format(self.soc.ff).lstrip('0'))
+    #     dt = datetime(self.soc.yyyy, self.soc.mm, self.soc.dd, self.soc.hh, self.soc.mi, self.soc.ss, int(self.soc.ff * 10 ** 6)) 
+    #     self.soc.utcSec = (dt - datetime(1970, 1, 1)).total_seconds()
         
 class PMU:
     """Class for a PMU in a data frame
@@ -150,7 +166,6 @@ class PMU:
         self.digitals = [None]*self.numOfDgtl
         l = 4
         totValBin = hexToBin(self.pmuHex[self.length:self.length+l], 16)
-        totValBin = totValBin[::-1]
         for i in range(0, self.numOfDgtl):
             name = self.stationFrame.channels[self.numOfPhsrs+self.numOfAnlg+i].strip()
             print("DIGITAL:", self.pmuHex[self.length:self.length+l]) if self.dbg else None
@@ -276,46 +291,55 @@ class Stat:
 
     def parseDataError(self):
         """Parse data error bits"""
-        self.dataError = DataError(int(hexToBin(self.statHex[0], 4)[:2], 2)).name 
+        self.dataError = DataError(int(hexToBin(self.statHex[0], 4)[:2], 2)).name
+        self.dataError_val = DataError(int(hexToBin(self.statHex[0], 4)[:2], 2)).value  # added
         print("STAT: ", self.dataError) if self.dbg else None
 
     def parsePmuSync(self):
         """Parse PMU sync bit"""
         self.pmuSync = PmuSync(int(hexToBin(self.statHex[0], 4)[2], 2)).name
+        self.pmuSync_val = PmuSync(int(hexToBin(self.statHex[0], 4)[2], 2)).value   # added
         print("PMUSYNC: ", self.pmuSync) if self.dbg else None
 
     def parseSorting(self):
         """Parse data sorting bit"""
         self.sorting = Sorting(int(hexToBin(self.statHex[0], 4)[3], 2)).name
+        self.sorting_val = Sorting(int(hexToBin(self.statHex[0], 4)[3], 2)).value   # added
         print("SORTING: ", self.sorting) if self.dbg else None
 
     def parsePmuTrigger(self):
         """Parse PMU trigger bit"""
         self.pmuTrigger = Trigger(int(hexToBin(self.statHex[1], 4)[0], 2)).name
+        self.pmuTrigger_val = Trigger(int(hexToBin(self.statHex[1], 4)[0], 2)).value    # added
         print("PMUTrigger: ", self.pmuTrigger) if self.dbg else None
 
     def parseConfigChange(self):
         """Parse config change bit"""
         self.configChange = ConfigChange(int(hexToBin(self.statHex[1], 4)[1], 2)).name
+        self.configChange_val = ConfigChange(int(hexToBin(self.statHex[1], 4)[1], 2)).value     # added
         print("ConfigChange: ", self.configChange) if self.dbg else None
 
     def parseDataModified(self):
         """Parse data modified bit"""
         self.dataModified = DataModified(int(hexToBin(self.statHex[1], 4)[2], 2)).name
+        self.dataModified_val = DataModified(int(hexToBin(self.statHex[1], 4)[2], 2)).value     # added
         print("DataModified: ", self.dataModified) if self.dbg else None
 
     def parseTimeQuality(self):
         """Parse time quality bits"""
-        self.unlockedTime = TimeQuality(int(hexToBin(self.statHex[1:3], 8)[3:6], 2)).name
+        self.timeQuality = TimeQuality(int(hexToBin(self.statHex[1:3], 8)[3:6], 2)).name    # revised to substitute 'self.unlockedTime' as 'self.timeQuality'
+        self.timeQuality_val = TimeQuality(int(hexToBin(self.statHex[1:3], 8)[3:6], 2)).value   # added
         print("TimeQuality: ", self.unlockedTime) if self.dbg else None
 
     def parseUnlockTime(self):
         """Parse unlocked time bits"""
         self.unlockedTime = UnlockedTime(int(hexToBin(self.statHex[2], 4)[2:], 2)).name
+        self.unlockedTime_val = UnlockedTime(int(hexToBin(self.statHex[2], 4)[2:], 2)).value    # added
         print("UnlockTime: ", self.unlockedTime) if self.dbg else None
 
     def parseTriggerReason(self):
         """Parse trigger reason bits"""
         self.triggerReason = TriggerReason(int(hexToBin(self.statHex[3], 4), 2)).name
+        self.triggerReason_val = TriggerReason(int(hexToBin(self.statHex[3], 4), 2)).value      # added
         print("TriggerReason: ", self.triggerReason) if self.dbg else None
 

@@ -1,8 +1,8 @@
-from pymu.pmuFrame import PMUFrame
-from pymu.pmuEnum import *
+from .pmuFrame import PMUFrame
+from .pmuEnum import *
 from time import time
 from datetime import datetime
-from pycrc.CRCCCITT import CRCCCITT
+from PyCRC.CRCCCITT import CRCCCITT
 
 class CommandFrame(PMUFrame):
 

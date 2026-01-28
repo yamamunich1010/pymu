@@ -79,11 +79,9 @@ def getDataSample(rcvr, debug=False):
     '''
     fullHexStr = ""
 
-    if isinstance(rcvr, Client):
-        introHexStrSize = 4
-        introHexStr = bytesToHexStr(rcvr.readSample(introHexStrSize))
-        totalFrameLength = int(introHexStr[5:], 16)
-        lenToRead = totalFrameLength - introHexStrSize
+    if type(rcvr) == "client":
+        introHexStr = bytesToHexStr(rcvr.readSample(4))
+        lenToRead = int(introHexStr[5:], 16)
         remainingHexStr = bytesToHexStr(rcvr.readSample(lenToRead))
 
         fullHexStr = introHexStr + remainingHexStr

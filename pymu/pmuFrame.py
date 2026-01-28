@@ -64,6 +64,7 @@ class PMUFrame:
         self.soc = SOC(self.frame[self.length:self.length+socSize])
         self.updateLength(socSize)
 
+    # Substituted to fix error of stream FRACSEC
     def parseFRACSEC(self):
         """Parse fraction of second and time quality word"""
         fracsecSize = 6
@@ -72,6 +73,13 @@ class PMUFrame:
         self.fracsec = int(self.frame[self.length + messageTimeQualitySize:self.length + messageTimeQualitySize + fracsecSize], 16)
         self.updateLength(messageTimeQualitySize + fracsecSize)
         print("FRACSEC: ", self.fracsec) if self.dbg else None
+
+    # def parseFRACSEC(self):
+    #     """Parse fraction of second and time quality word"""
+    #     fracsecSize = 8
+    #     self.fracsec = int(self.frame[self.length:self.length+fracsecSize], 16)
+    #     self.updateLength(fracsecSize)
+    #     print("FRACSEC: ", self.fracsec) if self.dbg else None
 
     def parseCHK(self):
         """Parse CRC-CCITT word"""
